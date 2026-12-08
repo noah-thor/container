@@ -246,6 +246,9 @@ extension BuildOptions {
             let imageNames: [String] = try targetImageNames.map { name in
                 try ClientImage.normalizeReference(name, containerSystemConfig: containerSystemConfig)
             }
+            let digestNames: [String] = try digestTags.map { name in
+                try ClientImage.normalizeDigestName(name, containerSystemConfig: containerSystemConfig)
+            }
 
             var terminal: Terminal?
             switch self.progress {
@@ -281,7 +284,7 @@ extension BuildOptions {
                 group.addTask {
                     [
                         terminal, buildArg, secretsData, ssh, contextDir, ignoreFileData, label, noCache, target, quiet, cacheIn, cacheOut, pull, exports, imageNames, tempURL,
-                        log
+                        log, digestNames
                     ] in
                     let config = Builder.BuildConfig(
                         buildID: buildID,
@@ -296,7 +299,8 @@ extension BuildOptions {
                         noCache: noCache,
                         platforms: [Platform](platforms),
                         terminal: terminal,
-                        tags: imageNames,
+                        // Archive-only name for digest-only builds; load replaces it with <name>@<digest>.
+                        tags: imageNames.isEmpty ? [UUID().uuidString.lowercased()] : imageNames,
                         target: target,
                         quiet: quiet,
                         exports: exports,
@@ -333,7 +337,7 @@ extension BuildOptions {
                             guard let dest = exp.destination else {
                                 throw ContainerizationError(.invalidArgument, message: "dest is required \(exp.rawValue)")
                             }
-                            let result = try await ClientImage.load(from: dest.absolutePath(), force: false)
+                            let result = try await ClientImage.load(from: dest.absolutePath(), force: false, digestNames: digestNames)
                             guard result.rejectedMembers.isEmpty else {
                                 log.error("archive contains invalid members", metadata: ["paths": "\(result.rejectedMembers)"])
                                 throw ContainerizationError(.internalError, message: "failed to load archive")
@@ -347,6 +351,10 @@ extension BuildOptions {
                                     try Task.checkCancellation()
                                     _ = try await image.tag(new: tagName)
                                 }
+                            }
+
+                            if !digestNames.isEmpty {
+                                finalMessage = (imageNames + result.images.map(\.reference)).joined(separator: "\n")
                             }
                         case "tar":
                             guard let dest = exp.destination else {

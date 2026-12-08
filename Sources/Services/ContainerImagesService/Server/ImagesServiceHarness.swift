@@ -183,9 +183,11 @@ public struct ImagesServiceHarness: Sendable {
                 message: "missing input file path"
             )
         }
+        let digestNames = try message.dataNoCopy(key: .imageDigestNames).map { try JSONDecoder().decode([String].self, from: $0) } ?? []
         let (images, rejectedMembers) = try await service.load(
             from: URL(filePath: input),
-            force: force
+            force: force,
+            digestNames: digestNames
         )
         let reply = message.reply()
         let imagesData = try JSONEncoder().encode(images)

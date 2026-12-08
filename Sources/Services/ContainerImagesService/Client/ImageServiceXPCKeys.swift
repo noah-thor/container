@@ -38,6 +38,8 @@ public enum ImagesServiceXPCKeys: String {
     case garbageCollect
     case maxConcurrentDownloads
     case forceLoad
+    /// JSON-encoded names that loaded images are stored under as `<name>@<digest>`.
+    case imageDigestNames
     case rejectedMembers
 
     /// ContentStore

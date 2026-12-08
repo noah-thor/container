@@ -232,7 +232,7 @@ public actor ImagesService {
         try writer.finishEncoding()
     }
 
-    public func load(from tarFile: URL, force: Bool) async throws -> ([ImageDescription], [String]) {
+    public func load(from tarFile: URL, force: Bool, digestNames: [String] = []) async throws -> ([ImageDescription], [String]) {
         let archivePathname = tarFile.absolutePath()
         self.log.debug(
             "ImagesService: enter",
@@ -259,6 +259,10 @@ public actor ImagesService {
         let rejectedMembers = try reader.extractContents(to: tempDir)
         guard rejectedMembers.isEmpty || force else {
             throw ContainerizationError(.invalidArgument, message: "cannot load tar image with rejected paths: \(rejectedMembers)")
+        }
+
+        if !digestNames.isEmpty {
+            try DigestNaming.apply(names: digestNames, layout: tempDir)
         }
 
         let loaded = try await self.imageStore.load(from: tempDir)

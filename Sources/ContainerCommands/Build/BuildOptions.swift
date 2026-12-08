@@ -116,9 +116,13 @@ public struct BuildOptions: ParsableArguments {
     public var ssh: String = ""
 
     @Option(name: [.short, .customLong("tag")], help: ArgumentHelp("Name for the built image", valueName: "name"))
-    public var targetImageNames: [String] = {
-        [UUID().uuidString.lowercased()]
-    }()
+    public var targetImageNames: [String] = []
+
+    @Option(
+        name: .customLong("digest-tag"),
+        help: ArgumentHelp("Name to reference the built image by digest, as <name>@sha256:<digest>", valueName: "name")
+    )
+    public var digestTags: [String] = []
 
     @Option(name: .long, help: ArgumentHelp("Set the target build stage", valueName: "stage"))
     public var target: String = ""
@@ -152,6 +156,20 @@ public struct BuildOptions: ParsableArguments {
             guard let _ = try? Reference.parse(name) else {
                 throw ValidationError("invalid reference \(name)")
             }
+        }
+
+        for name in digestTags {
+            guard let ref = try? Reference.parse(name) else {
+                throw ValidationError("invalid digest tag \(name)")
+            }
+            guard ref.tag == nil, ref.digest == nil else {
+                throw ValidationError("digest tag \(name) must not include a tag or digest")
+            }
+        }
+
+        // Digest-tagged images are named at load, so they need no generated name.
+        if targetImageNames.isEmpty && digestTags.isEmpty {
+            targetImageNames = [UUID().uuidString.lowercased()]
         }
 
         if let filepath = file, filepath != "-" {

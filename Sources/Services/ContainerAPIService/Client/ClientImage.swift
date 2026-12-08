@@ -347,11 +347,15 @@ extension ClientImage {
         let _ = try await client.send(request)
     }
 
-    public static func load(from tarFile: String, force: Bool = false) async throws -> ImageLoadResult {
+    /// - Parameter digestNames: Names from `normalizeDigestName`; each loaded image is stored only as `<name>@<digest>`.
+    public static func load(from tarFile: String, force: Bool = false, digestNames: [String] = []) async throws -> ImageLoadResult {
         let client = newXPCClient()
         let request = newRequest(.imageLoad)
         request.set(key: .filePath, value: tarFile)
         request.set(key: .forceLoad, value: force)
+        if !digestNames.isEmpty {
+            request.set(key: .imageDigestNames, value: try JSONEncoder().encode(digestNames))
+        }
         let reply = try await client.send(request)
 
         let (descriptions, rejectedMembers) = try reply.loadResults()
@@ -451,6 +455,18 @@ extension ClientImage {
         let reply = try await client.send(request)
         let description = try reply.imageDescription()
         return ClientImage(description: description)
+    }
+
+    /// Returns `name` normalized without a tag, e.g. `repo` → `docker.io/library/repo`.
+    /// `name` must not carry a tag or digest; the digest is added when the image is loaded.
+    public static func normalizeDigestName(_ name: String, containerSystemConfig: ContainerSystemConfig) throws -> String {
+        let ref = try Reference.parse(name)
+        guard ref.tag == nil, ref.digest == nil else {
+            throw ContainerizationError(.invalidArgument, message: "digest tag \(name) must not include a tag or digest")
+        }
+
+        let normalized = try normalizeReference(name, containerSystemConfig: containerSystemConfig)
+        return try Reference.parse(normalized).name
     }
 
     // MARK: Snapshot Methods

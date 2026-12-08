@@ -315,6 +315,13 @@ let package = Package(
             path: "Sources/Services/ContainerAPIService/Server"
         ),
         .testTarget(
+            name: "ContainerImagesServiceTests",
+            dependencies: [
+                .product(name: "ContainerizationOCI", package: "containerization"),
+                "ContainerImagesService",
+            ]
+        ),
+        .testTarget(
             name: "ContainerAPIServiceTests",
             dependencies: [
                 .product(name: "Containerization", package: "containerization"),
